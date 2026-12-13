@@ -109,7 +109,7 @@
     },
     {
       "type": "cell",
-      "code": "∆←'barplot2 bar;len;rot ⍝⍝ Bar chart of int(s); LePage (1978)'\n∆←∆ 'len←↑⍴rot←¯1↓,⍉2 len⍴(¯2×len←1+↑⍴,bar)↑-(1+,bar),0'\n⎕fx∆,⊂\"⊖bar↓[1]rot⊖(bar len⍴'⎕')⍪(len⍴'- ')⍪((¯1+bar←1+⌈/,bar),len)⍴' '\"\nbarplot2 2 1 3"
+      "code": "∆←'barplot2 bar;len;rot ⍝⍝ Bar chart of int(s); LePage (1978)'\n∆←∆ 'len←↑⍴rot←¯1↓,⍉2 len⍴(¯2×len←1+↑⍴,bar)↑-(1+,bar),0'\n⎕fx ∆,⊂\"⊖bar↓[1]rot⊖(bar len⍴'⎕')⍪(len⍴'- ')⍪((¯1+bar←1+⌈/,bar),len)⍴' '\"\nbarplot2 2 1 3"
     },
     {
       "type": "prose",

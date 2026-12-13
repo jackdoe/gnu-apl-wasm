@@ -1,54 +1,118 @@
-WebAssembly build fixes for GNU APL svn trunk (verified at r2130).
+WebAssembly build fixes for GNU APL svn trunk (verified at r2177).
 
-1) libapl.cc fix_function_NL(): wrap Quad_FX::do_quad_FX() in try/catch like
-   apl_exec() already is upstream. Redefining a native or locked function
-   raises DEFN ERROR, which otherwise escapes across extern "C" as an
-   uncaught C++ exception and kills the embedding host.
-2) libapl.cc fix_function_NL(): do_quad_FX() never returns TOK_ERROR; a
-   failed fix returns the error line as an integer scalar, a successful one
-   the function name. Since do_quad_FX() fixes quietly (Bugs27 #59(i)),
-   every bad definition was therefore reported as success, with no output.
-   An integer scalar now raises DEFN ERROR, whose )MORE text UserFunction::
-   fix() has already written.
-3) libapl.cc: the private Quad_FX redeclaration gains the honor_lock
-   parameter the real Quad_FX::do_quad_FX() now has, or it does not link.
-4) UCS_string.cc operator<<: when the string is at least as wide as the
-   stream's width, the width was left set and padded the first character
-   instead. )HELP shows it wherever a command wider than the left column
-   lands there (]FILE_CTL, ]KEYB).
+libapl.cc apl_exec(), apl_exec_ucs():
+1) a line that fails before it runs (an unbalanced parenthesis, an
+   unterminated string, an unknown system name) returned LAE_NO_ERROR.
+   Command::do_APL_expression() catches and prints such a parse error
+   itself and leaves the SI as it was, so the SI test saw success. When an
+   expression was processed (the APL expression count moved) and
+   Command::last_expression_failed() (Bugs27 #55), the error that
+   Error::throw_parse_error() stored for ⎕ET (Bugs28 #93, Bugs38 #70) is
+   returned instead. The two entry points share one body, exec_line().
+
+libapl.cc fix_function_NL():
+2) wrap Quad_FX::fix_for_libapl() in try/catch like apl_exec() already is
+   upstream. Redefining a native or locked function raises DEFN ERROR,
+   which otherwise escapes across extern "C" as an uncaught C++ exception
+   and kills the embedding host.
+3) fix_for_libapl() never returns TOK_ERROR; a failed fix returns the error
+   line as an integer scalar, a successful one the function name. Every
+   bad definition was therefore reported as success, with no output. An
+   integer scalar now raises DEFN ERROR. UserFunction::fix() has already
+   written its )MORE text, which do_quad_FX() marks as information only
+   (Bugs41 #78) and throw_apl_error() would then discard; it is claimed
+   for this error instead.
 
 patches/wasm-stubs.c (linked, not patched): sem_timedwait() returning ENOSYS,
-referenced by Quad_PLOT.cc; a browser has no plot windows to wait for.
+referenced by Quad_PLOT.cc through Sys::sem_wait_safe(); a browser has no
+plot windows to wait for.
 
 --- apl-svn/src/libapl.cc
 +++ apl-svn/src/libapl.cc
-@@ -560,7 +560,8 @@
-    /// do ⎕FX \b text with some meta information (exec properties, creator,
-    /// etc. The meta information is used by ⎕AT.
-    static Token  do_quad_FX(const int * exec_props, const UCS_string & text,
--                             const UTF8_string & creator);
-+                             const UTF8_string & creator,
-+                             bool honor_lock = true);
- };
+@@ -381,18 +381,23 @@
+    5. other
+  */
  
- extern LIBAPL_error
-@@ -571,10 +572,21 @@
+-LIBAPL_error
+-apl_exec(const char* line)
++static LIBAPL_error
++exec_line(UCS_string & line)
+ {
+-UTF8_string line_utf8(line);
+-UCS_string line_ucs(line_utf8);
+ const StateIndicator * si = Workspace::SI_top();
+-   try { Command::process_line(line_ucs, 0); }
++const ShapeItem expressions = Command::get_APL_expression_count();
++   try { Command::process_line(line, 0); }
+    catch (Error & err)
+       { if (err.get_print_loc() == 0)   err.print_EM(UERR, LOC);
+         return LIBAPL_error(err.get_error_code()); }
+    catch (...) { return LAE_UNKNOWN_ERROR; }
+-   if (si == Workspace::SI_top())   return LAE_NO_ERROR;
++   if (si == Workspace::SI_top())
++      {
++        if (expressions == Command::get_APL_expression_count() ||
++            !Command::last_expression_failed())   return LAE_NO_ERROR;
++        return LIBAPL_error(StateIndicator::get_error(Workspace::SI_top())
++                                                   .get_error_code());
++      }
+ 
+    si = Workspace::SI_top_error(false);
+    if (si == 0)   return LAE_UNKNOWN_ERROR;
+@@ -400,23 +405,21 @@
+ }
+ //────────────────────────────────────────────────────────────────────────────
+ LIBAPL_error
++apl_exec(const char* line)
++{
++UTF8_string line_utf8(line);
++UCS_string line_ucs(line_utf8);
++   return exec_line(line_ucs);
++}
++//────────────────────────────────────────────────────────────────────────────
++LIBAPL_error
+ apl_exec_ucs(const unsigned int * line_ucs)
+ {
+ UCS_string line;
+    line.reserve(200);
+    while (*line_ucs)   line << Unicode(*line_ucs++);
+ 
+-const StateIndicator * si = Workspace::SI_top();
+-   try { Command::process_line(line, 0); }
+-   catch (Error & err)
+-      { if (err.get_print_loc() == 0)   err.print_EM(UERR, LOC);
+-        return LIBAPL_error(err.get_error_code()); }
+-   catch (...) { return LAE_UNKNOWN_ERROR; }
+-   if (si == Workspace::SI_top())   return LAE_NO_ERROR;
+-
+-   si = Workspace::SI_top_error(false);
+-   if (si == 0)   return LAE_UNKNOWN_ERROR;
+-   return LIBAPL_error(StateIndicator::get_error(si).get_error_code());
++   return exec_line(line);
+ }
+ //════════════════════════════════════════════════════════════════════════════
+ const char *
+@@ -563,10 +566,25 @@
  
  const int eprops[] = { 0, 0, 0, 0 };   // execution properties
  const UTF8_string creator("libapl:fix_function_ucs");
--const Token tok = Quad_FX::do_quad_FX(eprops, text_ucs, creator);
+-const Token tok = Quad_FX::fix_for_libapl(eprops, text_ucs, creator);
 -
 -   return LIBAPL_error(tok.get_tag() == TOK_ERROR ? tok.get_int_val()
 -                                                  : E_NO_ERROR);
 +   try
 +      {
-+        const Token tok = Quad_FX::do_quad_FX(eprops, text_ucs, creator);
-+        if (tok.get_apl_val()->is_int_scalar())   DEFN_ERROR;
-+        return LIBAPL_error(E_NO_ERROR);
++        const Token tok = Quad_FX::fix_for_libapl(eprops, text_ucs, creator);
++        if (tok.get_apl_val()->is_int_scalar())
++           {
++             Workspace::more_is_info = false;
++             DEFN_ERROR;
++           }
++        return LAE_NO_ERROR;
 +      }
 +   catch (Error & err)
 +      {
-+        if (err.get_print_loc() == 0)   err.print_em(UERR, LOC);
++        if (err.get_print_loc() == 0)   err.print_EM(UERR, LOC);
 +        return LIBAPL_error(err.get_error_code());
 +      }
 +   catch (...)
@@ -58,13 +122,3 @@ referenced by Quad_PLOT.cc; a browser has no plot windows to wait for.
  }
  
  LIBAPL_error
---- apl-svn/src/UCS_string.cc
-+++ apl-svn/src/UCS_string.cc
-@@ -2056,6 +2056,7 @@
-       }
-    else
-       {
-+        os.width(0);
-         loop(u, ucs.size())   os << ucs[u];
-       }
- 

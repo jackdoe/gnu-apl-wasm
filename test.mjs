@@ -67,5 +67,26 @@ catch { branchOk = false; }
 if (branchOk) pass++;
 else { fail++; console.log('FAIL  →3 top-level branch (apl_exec exception-safety regression)'); }
 
+const rc = (line) => {
+  out.length = 0;
+  return M.ccall('apl_exec', 'number', ['string'], [line]);
+};
+const code = (major, minor) => (major << 16) | minor;
+const rcs = [
+  ["'abc",     code(2, 2050)],
+  ['1 2 3)',   code(2, 6658)],
+  ['(1 2',     code(2, 2562)],
+  ['⎕NOSUCH',  code(2, 2)],
+  ['()',       code(2, 2)],
+  [')SI',      0],
+  ['2+2',      0],
+  ['÷0',       code(5, 4)],
+];
+for (const [line, want] of rcs) {
+  const got = rc(line);
+  if (got === want) pass++;
+  else { fail++; console.log(`FAIL  apl_exec rc ${line}\n  want: ${want}\n  got:  ${got}`); }
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

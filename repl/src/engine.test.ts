@@ -156,6 +156,15 @@ test('errors carry a nonzero code and the diagnostic appears in text', () => {
   assert.match(r.text, /DOMAIN ERROR/);
 });
 
+test('a line that fails before it runs is reported as an error', () => {
+  for (const code of ["'abc", '1 2 3)', '⎕fx∆', '()']) {
+    const r = engine.run({ code });
+    assert.ok(r.error, `not flagged: ${code}`);
+    assert.notEqual(r.error.code, 0);
+  }
+  assert.equal(engine.line('2+2').error, null);
+});
+
 test('a result containing the word ERROR is not a false positive', () => {
   const r = engine.run({ code: "'NO ERROR HERE'" });
   assert.equal(r.error, null);
@@ -202,7 +211,7 @@ test(')HELP renders both command families verbatim', () => {
     ')MORE [AUTO [ON|OFF]]',
     ')OFF [exit_code]',
     ')WSID [[lib] wsname]',
-    ']BOXING [OFF|2-4|7-9|i20-25|29]',
+    ']BOXING [OFF|[-]2-4|[-]7-9|[-]20-25|[-]29]',
     ']COLOR [ON|OFF]',
     ']KEYB [XMOD|XKBD|GUESS] [KEYS] [CURS] [KPAD] [FUNK]',
     ']LOG [facility|ON|OFF]',

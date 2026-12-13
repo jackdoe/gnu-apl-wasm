@@ -74,21 +74,24 @@ handling. Key choices:
   (Native WebAssembly exceptions; needs a recent runtime — Node 17+, current
   browsers.)
 
-The single patch, `patches/svn-trunk-wasm.patch`, changes no APL semantics.
-In `libapl.cc` it guards `fix_function_NL()` with the same try/catch
-`apl_exec()` already has upstream (a `DEFN ERROR` thrown by `⎕FX` otherwise
-escapes `extern "C"` and kills the host), makes it report a failed
-definition as `DEFN ERROR` instead of success (`⎕FX` signals failure by
-returning the bad line number, which `fix_function_NL()` never checked), and
-keeps its private `Quad_FX` declaration in step with the real one. In
-`UCS_string.cc` it resets a stream width that padded the first character of
-any string wider than it, which garbled the long `]KEYB` and `]FILE_CTL`
-lines of `)HELP`. `patches/wasm-stubs.c` provides a `sem_timedwait()` stub
-for ⎕PLOT — a browser has no plot windows to wait for. Upstream has since
-absorbed the rest of what earlier patches fixed: the `apl_exec` exception
-guard, the `)LOAD` date (SVN 2051), the `]USERCMD` lambda parsing, the
-scalar-function worklist, the `libapl.cc` header drift, the socket
-`::bind()`, and the quoted `rval.def` stimuli.
+The single patch, `patches/svn-trunk-wasm.patch`, changes no APL semantics
+and touches only `libapl.cc`. `apl_exec()` returns the error code of a line
+that fails before it runs (an unbalanced parenthesis, an unterminated
+string, an unknown system name) instead of success: such a parse error is
+caught and printed inside the interpreter and leaves the SI unchanged, which
+`apl_exec()` took for success; the code returned is the one `⎕ET` reports.
+`fix_function_NL()` gets the same try/catch `apl_exec()` already has
+upstream (a `DEFN ERROR` thrown by `⎕FX` otherwise escapes `extern "C"` and
+kills the host), and reports a failed definition as `DEFN ERROR` instead of
+success (`⎕FX` signals failure by returning the bad line number, which
+`fix_function_NL()` never checked), keeping the `)MORE` text that explains
+it. `patches/wasm-stubs.c` provides a `sem_timedwait()` stub for ⎕PLOT — a
+browser has no plot windows to wait for. Upstream has since absorbed the
+rest of what earlier patches fixed: the `apl_exec` exception guard, the
+`)LOAD` date (SVN 2051), the `]USERCMD` lambda parsing, the scalar-function
+worklist, the `libapl.cc` header drift and private `Quad_FX` declaration,
+the socket `::bind()`, the quoted `rval.def` stimuli, and the `)HELP`
+stream width.
 
 ## Playground & learning environment (`repl/`)
 
@@ -164,7 +167,7 @@ Two pages:
   decoded only as text into the `textarea`, so a shared link can never inject
   anything.
 - **`learn.html`** — a live notebook: a 21-topic, zero-to-fluent curriculum
-  (102 checked exercises, 142 live cells) from arithmetic through sorting and capstone
+  (102 checked exercises, 144 live cells) from arithmetic through sorting and capstone
   one-liners, ending in a playable **hangman** (its board computed by the APL you
   wrote) and tic-tac-toe logic. Topics collapse to a title list and the page
   opens to where you left off; cells auto-run; exercises check in-browser against
