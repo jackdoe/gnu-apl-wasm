@@ -2,7 +2,8 @@
 
 [GNU APL](https://www.gnu.org/software/apl/) svn trunk compiled to
 WebAssembly. One script copies the checkout, applies one small patch, and
-produces a ~3 MB `apl.wasm` you can call from Node or the browser.
+produces a single 3.6 MB `apl.mjs` (1 MB gzipped), the interpreter with its
+WebAssembly embedded, that you can import from Node or the browser.
 
 ## Build
 
@@ -18,9 +19,12 @@ source /path/to/emsdk/emsdk_env.sh
 Output lands in `dist/`:
 
 ```
-dist/apl.mjs    ES module loader (glue)
-dist/apl.wasm   the interpreter
+dist/apl.mjs    the interpreter: ES module with its WebAssembly embedded
 ```
+
+One file, not a loader beside a `.wasm`: the two change together on every
+build, and a browser cache or a half-finished upload that pairs a loader
+with another build's `.wasm` fails at instantiation (`LinkError`).
 
 ## Test
 
@@ -54,9 +58,8 @@ run('÷0');       // => "DOMAIN ERROR\n      ÷0\n      ^"
 APL output (and error text, with caret markers) is written to stdout/stderr,
 which Emscripten routes to the `print` / `printErr` callbacks.
 
-In the browser, serve the files over HTTP (ES modules and `.wasm` need real
-MIME types — `application/wasm`, `text/javascript`) and `import` the module
-the same way.
+In the browser, serve it over HTTP as `text/javascript` (an ES module needs
+a real MIME type) and `import` it the same way.
 
 ## How it works
 
@@ -108,7 +111,7 @@ npm run build      # tsc compiles src/ → dist/, then build.mjs copies the stat
 ```
 
 `repl/dist/` is then the complete site: the HTML, CSS, compiled ES modules,
-`apl.mjs` / `apl.wasm`, and `content/`. Every reference inside it is relative,
+`apl.mjs`, and `content/`. Every reference inside it is relative,
 so the directory is portable to any static host.
 
 ### Test
@@ -129,8 +132,10 @@ node serve.mjs     # serves dist/ at http://localhost:8137 (run a build first)
 ### Ship
 
 Copy `repl/dist/` to any static file host. That is the entire deploy — no build
-step on the server, no runtime dependencies, real MIME types only (`.wasm` →
-`application/wasm`, `.js` → `text/javascript`).
+step on the server, no runtime dependencies, real MIME types only (`.js` and
+`.mjs` → `text/javascript`). Serve it with `Cache-Control: no-cache`, so a
+browser revalidates every file on each visit and never mixes cached modules
+of one deploy with fresh ones of the next.
 
 ### What's inside
 
@@ -185,7 +190,7 @@ test.mjs                  conformance test
 patches/                  svn-trunk-wasm.patch + wasm-stubs.c
 build/                    scratch (patched copy of svn trunk)    [generated]
 svn/                      GNU APL svn checkout                   [not in git]
-dist/                     apl.mjs + apl.wasm                     [generated]
+dist/                     apl.mjs (WebAssembly embedded)         [generated]
 repl/                     TypeScript playground + learning site
   src/                    source modules (engine, glyphs, blocks/, repl, learn, …)
   static/                 repl.html, learn.html, style.css

@@ -1,4 +1,4 @@
-WebAssembly build fixes for GNU APL svn trunk (verified at r2177).
+WebAssembly build fixes for GNU APL svn trunk (verified at r2178).
 
 libapl.cc apl_exec(), apl_exec_ucs():
 1) a line that fails before it runs (an unbalanced parenthesis, an

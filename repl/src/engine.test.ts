@@ -213,7 +213,7 @@ test(')HELP renders both command families verbatim', () => {
     ')WSID [[lib] wsname]',
     ']BOXING [OFF|[-]2-4|[-]7-9|[-]20-25|[-]29]',
     ']COLOR [ON|OFF]',
-    ']KEYB [XMOD|XKBD|GUESS] [KEYS] [CURS] [KPAD] [FUNK]',
+    ']KEYB [XMOD|XKBD|USER|GUESS] [KEYS] [CURS] [KPAD] [FUNK]',
     ']LOG [facility|ON|OFF]',
     ']PSTAT [CLEAR|SAVE]',
     ']USERCMD [ ]ucmd APL_fun [mode]',

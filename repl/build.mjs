@@ -9,7 +9,6 @@ const copyAssets = async () => {
   await cp(new URL('static/', root), dist, { recursive: true });
   await cp(new URL('content/', root), new URL('content/', dist), { recursive: true });
   await cp(new URL('src/apl.mjs', root), new URL('apl.mjs', dist));
-  await cp(new URL('src/apl.wasm', root), new URL('apl.wasm', dist));
 };
 
 await rm(dist, { recursive: true, force: true });
